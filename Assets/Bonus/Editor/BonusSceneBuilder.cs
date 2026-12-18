@@ -113,7 +113,13 @@ public static class BonusSceneBuilder
     static void Scene_c()
     {
         Label("c) Space", new Vector3(0, 1.75f, 1.4f));
-        var bounce = new PhysicsMaterial("SpaceBounce") { bounciness = 0.6f, dynamicFriction = 0.1f, staticFriction = 0.1f };
+        string pmPath = MatFolder + "/SpaceBounce.physicMaterial";
+        var bounce = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(pmPath);
+        if (bounce == null)
+        {
+            bounce = new PhysicsMaterial("SpaceBounce") { bounciness = 0.6f, dynamicFriction = 0.1f, staticFriction = 0.1f };
+            AssetDatabase.CreateAsset(bounce, pmPath);
+        }
         Color[] cols = { new Color(0.6f, 0.4f, 0.9f), new Color(0.95f, 0.75f, 0.2f) };
         for (int i = 0; i < 2; i++)
         {
