@@ -15,9 +15,9 @@ All bonus work lives on the `bonus` branch. The minimal version is frozen on the
 | B_c_Space | c (0.3) | Release cubes in the air: they float. Push them, they drift and bump into each other. |
 | B_d_TwoHandScale | d (0.3) | Grab with both controllers, pull apart / push together to scale. |
 | B_e_Sphere | e (0.2) | Grab the Unity sphere. |
-| B_f_AssetStoreProp | f (0.3) | Import a free prop, put it on the table, select it → **Bonus → Make Selected Objects Grabbable**, grab it. |
+| B_f_AssetStoreProp | f (0.3) | Watering can from the Kitchen Set (Asset Store) on the table: grab it. |
 | B_gh_ColorOnSelect | g (0.4), h (0.3) | Grey by default, green when grabbed, red when released. Left cube changes itself (g). Right cube also changes the cylinder next to it (h). Wired in Inspector → XR Grab Interactable → Interactable Events. |
-| B_il_Environment | i (0.5), l (0.7) | Import a free kitchen/office set. Make 5 small items grabbable with the menu above. Place them one by one into a coherent set. Add a Teleportation Area to the floor if needed. |
+| B_il_Kitchen | i (0.5), l (0.7) | Kitchen (fridge + counters along the back wall, dining table in the middle). 5 props on the shelf on the left: plate, bowl, cup, tea jar, spoon stand. Teleport around, then move them one by one onto the dining table. |
 | B_j_SixCubes | j (0.6) | For each of the 6 cubes on the right: pick up, throw, catch with the other hand, place on the white area on the left. |
 | B_k_Lighting | k (0.2) | Four coloured point lights (red, blue, green, amber). |
 | B_m_RubiksCube | m (1.0) | 27 coloured grab-interactable cubes assembled as a 3x3x3 cube on a pedestal. |

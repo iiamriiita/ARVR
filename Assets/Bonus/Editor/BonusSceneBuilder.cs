@@ -44,9 +44,10 @@ public static class BonusSceneBuilder
         Build("B_c_Space", Scene_c);
         Build("B_d_TwoHandScale", Scene_d);
         Build("B_e_Sphere", Scene_e);
+        ConvertKitchenMaterialsToURP();
         Build("B_f_AssetStoreProp", Scene_f);
         Build("B_gh_ColorOnSelect", Scene_gh);
-        Build("B_il_Environment", Scene_il);
+        Build("B_il_Kitchen", Scene_il);
         Build("B_j_SixCubes", Scene_j);
         Build("B_k_Lighting", Scene_k);
         Build("B_m_RubiksCube", Scene_m);
@@ -165,11 +166,13 @@ public static class BonusSceneBuilder
         Grab(s, VelocityTracking, null);
     }
 
-    // f) Empty scene with a table: drop an Asset Store prop on it, select it, Bonus > Make Selected Grabbable
+    // f) Asset Store prop (Kitchen Set by GeniusCrate Games) as XR Grab Interactable
     static void Scene_f()
     {
         Table();
         Label("f) Asset Store prop", new Vector3(0, 1.35f, 1.2f));
+        var props = TakeProps(new[] { "water_can" });
+        if (props.Length > 0) PlaceRow(props, new Vector3(0, TableTop, 1.0f), Vector3.right);
     }
 
     // g + h) material changes on select / deselect (self, and self + nearby object)
@@ -195,10 +198,40 @@ public static class BonusSceneBuilder
         WireColor(h, new[] { h.GetComponent<Renderer>(), neighbour.GetComponent<Renderer>() }, grey, green, red);
     }
 
-    // i + l) Empty scene: import a free environment (kitchen / office) from the Asset Store here
+    // i + l) Kitchen environment from the Asset Store + 5 props to set the dining table
     static void Scene_il()
     {
-        Label("i + l) Environment", new Vector3(0, 1.75f, 2f));
+        Label("i + l) Kitchen: set the table", new Vector3(0, 2.1f, 2.6f));
+
+        // floor + three walls so it reads as an interior
+        var wall = Mat("Kitchen_Wall", new Color(0.92f, 0.89f, 0.82f));
+        Block("Floor (visual)", new Vector3(0, 0.005f, 1.5f), new Vector3(6f, 0.01f, 6f), Mat("Kitchen_Floor", new Color(0.55f, 0.42f, 0.3f)), false);
+        Block("Back Wall", new Vector3(0, 1.4f, 4.5f), new Vector3(6f, 2.8f, 0.1f), wall, true);
+        Block("Left Wall", new Vector3(-3f, 1.4f, 1.5f), new Vector3(0.1f, 2.8f, 6f), wall, true);
+        Block("Right Wall", new Vector3(3f, 1.4f, 1.5f), new Vector3(0.1f, 2.8f, 6f), wall, true);
+
+        // kitchen counters + fridge along the back wall
+        string[] row = { "Refrigerator", "Kitchen_Set01", "Kitchen_Set02", "Kitchen_Set03" };
+        var pieces = new System.Collections.Generic.List<GameObject>();
+        foreach (var n in row) { var go = Furniture(n); if (go != null) pieces.Add(go); }
+        float total = 0f;
+        foreach (var go in pieces) total += BoundsOf(go).size.x;
+        float x = -total / 2f;
+        foreach (var go in pieces)
+        {
+            var b = BoundsOf(go);
+            MoveBottomTo(go, new Vector3(x + b.size.x / 2f, 0f, 4.45f - b.size.z / 2f));
+            x += b.size.x;
+        }
+
+        // dining table with chairs in the middle: the target for bonus l
+        var table = Furniture("Dining_Table");
+        if (table != null) MoveBottomTo(table, new Vector3(0f, 0f, 1.8f));
+
+        // side shelf on the left with the 5 props to pick up
+        Block("Side Shelf (start)", new Vector3(-2.1f, 0.4f, 1.2f), new Vector3(0.6f, 0.8f, 1.8f), Mat("Table_Dark", new Color(0.2f, 0.2f, 0.22f)), true);
+        var props = TakeProps(new[] { "plate", "bowl", "cup", "tea_jar", "spoon_stand" });
+        if (props.Length > 0) PlaceRow(props, new Vector3(-2.1f, 0.8f, 1.2f), Vector3.forward);
     }
 
     // j) Six coloured cubes on the right, target area on the left
@@ -394,6 +427,145 @@ public static class BonusSceneBuilder
     static void EnsureFolder(string parent, string name)
     {
         if (!AssetDatabase.IsValidFolder(parent + "/" + name)) AssetDatabase.CreateFolder(parent, name);
+    }
+
+
+    // ---------- kitchen asset helpers (GeniusCrate Games Kitchen Set) ----------
+
+    const string KitchenPrefabs = "Assets/GeniusCrate_Games/Kitchen_Set/Prefab/Kitchen_Dining_Set/";
+    const string KitchenMaterials = "Assets/GeniusCrate_Games/Kitchen_Set/Material";
+
+    static GameObject Furniture(string prefabName)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(KitchenPrefabs + prefabName + ".prefab");
+        if (prefab == null) { Debug.LogWarning("[Bonus] Kitchen prefab not found: " + prefabName); return null; }
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        go.name = prefabName;
+        foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            if (mf.GetComponent<Collider>() == null) mf.gameObject.AddComponent<MeshCollider>();
+        return go;
+    }
+
+    // Takes single objects (e.g. "plate", "cup") out of Kitchen_Set_props and makes them grabbable.
+    static GameObject[] TakeProps(string[] names)
+    {
+        var src = AssetDatabase.LoadAssetAtPath<GameObject>(KitchenPrefabs + "Kitchen_Set_props.prefab");
+        if (src == null) { Debug.LogWarning("[Bonus] Kitchen_Set_props.prefab not found"); return new GameObject[0]; }
+        var container = (GameObject)PrefabUtility.InstantiatePrefab(src);
+        PrefabUtility.UnpackPrefabInstance(container, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        var result = new System.Collections.Generic.List<GameObject>();
+        foreach (var n in names)
+        {
+            var t = FindDeep(container.transform, n);
+            if (t == null) { Debug.LogWarning("[Bonus] Prop not found: " + n); continue; }
+            t.SetParent(null, true);
+            MakeGrabbable(t.gameObject);
+            result.Add(t.gameObject);
+        }
+        Object.DestroyImmediate(container);
+        return result.ToArray();
+    }
+
+    static Transform FindDeep(Transform root, string name)
+    {
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            if (t.name == name) return t;
+        return null;
+    }
+
+    static void PlaceRow(GameObject[] items, Vector3 centerOnSurface, Vector3 dir)
+    {
+        const float gap = 0.08f;
+        float total = 0f;
+        foreach (var go in items) total += Vector3.Dot(BoundsOf(go).size, Abs(dir)) + gap;
+        float d = -total / 2f;
+        foreach (var go in items)
+        {
+            float w = Vector3.Dot(BoundsOf(go).size, Abs(dir));
+            MoveBottomTo(go, centerOnSurface + dir * (d + w / 2f) + Vector3.up * 0.005f);
+            d += w + gap;
+        }
+    }
+
+    static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+    static Bounds BoundsOf(GameObject go)
+    {
+        var rends = go.GetComponentsInChildren<Renderer>();
+        if (rends.Length == 0) return new Bounds(go.transform.position, Vector3.zero);
+        var b = rends[0].bounds;
+        foreach (var r in rends) b.Encapsulate(r.bounds);
+        return b;
+    }
+
+    static void MoveBottomTo(GameObject go, Vector3 bottomCenter)
+    {
+        var b = BoundsOf(go);
+        go.transform.position += bottomCenter - new Vector3(b.center.x, b.min.y, b.center.z);
+    }
+
+    static GameObject Block(string name, Vector3 pos, Vector3 size, Material mat, bool collider)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        go.transform.position = pos;
+        go.transform.localScale = size;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+        if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
+        return go;
+    }
+
+    static void MakeGrabbable(GameObject go)
+    {
+        if (go.GetComponentInChildren<Collider>() == null)
+        {
+            var mf = go.GetComponent<MeshFilter>();
+            if (mf != null) go.AddComponent<MeshCollider>().convex = true;
+            else
+            {
+                var bc = go.AddComponent<BoxCollider>();
+                var b = BoundsOf(go);
+                bc.center = go.transform.InverseTransformPoint(b.center);
+                var ls = go.transform.lossyScale;
+                bc.size = new Vector3(b.size.x / Mathf.Max(Mathf.Abs(ls.x), 1e-4f), b.size.y / Mathf.Max(Mathf.Abs(ls.y), 1e-4f), b.size.z / Mathf.Max(Mathf.Abs(ls.z), 1e-4f));
+            }
+        }
+        PrepRigidbody(go);
+        if (go.GetComponent<XRGrabInteractable>() == null) go.AddComponent<XRGrabInteractable>();
+    }
+
+    // The Kitchen Set ships with Built-in "Standard" materials, which render pink in URP.
+    [MenuItem("Bonus/Convert Kitchen Materials to URP")]
+    public static void ConvertKitchenMaterialsToURP()
+    {
+        var urp = Shader.Find("Universal Render Pipeline/Lit");
+        if (urp == null) return;
+        int n = 0;
+        foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/GeniusCrate_Games" }))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null || m.shader == urp || !m.shader.name.StartsWith("Standard")) continue;
+            var tex = m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
+            var col = m.HasProperty("_Color") ? m.GetColor("_Color") : Color.white;
+            var bump = m.HasProperty("_BumpMap") ? m.GetTexture("_BumpMap") : null;
+            var metal = m.HasProperty("_MetallicGlossMap") ? m.GetTexture("_MetallicGlossMap") : null;
+            var occ = m.HasProperty("_OcclusionMap") ? m.GetTexture("_OcclusionMap") : null;
+            float metallic = m.HasProperty("_Metallic") ? m.GetFloat("_Metallic") : 0f;
+            float smooth = m.HasProperty("_Glossiness") ? m.GetFloat("_Glossiness") : 0.5f;
+            m.shader = urp;
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", col);
+            if (bump != null) { m.SetTexture("_BumpMap", bump); m.EnableKeyword("_NORMALMAP"); }
+            if (metal != null) { m.SetTexture("_MetallicGlossMap", metal); m.EnableKeyword("_METALLICSPECGLOSSMAP"); }
+            if (occ != null) { m.SetTexture("_OcclusionMap", occ); m.EnableKeyword("_OCCLUSIONMAP"); }
+            m.SetFloat("_Metallic", metallic);
+            m.SetFloat("_Smoothness", smooth);
+            EditorUtility.SetDirty(m);
+            n++;
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[Bonus] Converted {n} kitchen material(s) to URP Lit.");
     }
 
     // ---------- for f, i, l ----------
